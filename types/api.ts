@@ -193,6 +193,7 @@ export type NoteInput = {
 export type Contact = {
   id: string;
   name: string;
+  photo_url: string | null;
   headline: string;
   organization: string;
   location: string;
@@ -213,6 +214,8 @@ export type Contact = {
 
 export type ContactInput = Partial<{
   name: string;
+  photo: File | null;
+  remove_photo: boolean;
   headline: string;
   organization: string;
   location: string;

@@ -1,5 +1,6 @@
 "use client";
 
+import { useRouter } from "next/navigation";
 import {
   createContext,
   useCallback,
@@ -14,6 +15,7 @@ import {
   SESSION_EXPIRED_EVENT,
   clearSession,
   readSession,
+  refreshAccessToken,
   writeSession,
   type StoredSession,
 } from "@/lib/api/client";
@@ -32,6 +34,7 @@ type SessionContextValue = {
 const SessionContext = createContext<SessionContextValue | null>(null);
 
 export function SessionProvider({ children }: { children: ReactNode }) {
+  const router = useRouter();
   const [session, setSession] = useState<StoredSession | null>(null);
   const [ready, setReady] = useState(false);
   const [expired, setExpired] = useState(false);
@@ -46,6 +49,7 @@ export function SessionProvider({ children }: { children: ReactNode }) {
     const onSessionExpired = () => {
       setSession(null);
       setExpired(true);
+      router.replace("/sign-in");
     };
 
     window.addEventListener(SESSION_CHANGE_EVENT, onSessionChange);
@@ -55,7 +59,7 @@ export function SessionProvider({ children }: { children: ReactNode }) {
       window.removeEventListener(SESSION_CHANGE_EVENT, onSessionChange);
       window.removeEventListener(SESSION_EXPIRED_EVENT, onSessionExpired);
     };
-  }, []);
+  }, [router]);
 
   const signInWithCredential = useCallback(async (credential: string) => {
     const result = await authApi.google(credential);
@@ -74,17 +78,30 @@ export function SessionProvider({ children }: { children: ReactNode }) {
   }, []);
 
   const signOut = useCallback(async () => {
+    let refreshed: StoredSession | null = null;
+    let refreshFailed = false;
     const current = readSession();
+
     if (current?.refresh) {
       try {
-        await authApi.logout(current.refresh);
+        refreshed = await refreshAccessToken();
       } catch {
-        clearSession();
+        refreshFailed = true;
       }
     }
+
+    const latest = refreshed ?? readSession();
+    if (latest?.refresh) {
+      try {
+        await authApi.logout(latest.refresh);
+      } catch {}
+    }
+
     clearSession();
     setSession(null);
-  }, []);
+    setExpired(refreshFailed);
+    router.replace("/sign-in");
+  }, [router]);
 
   const value = useMemo<SessionContextValue>(
     () => ({

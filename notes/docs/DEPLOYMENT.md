@@ -65,9 +65,12 @@ Configure:
 
 ```env
 NEXT_PUBLIC_API_BASE_URL=https://networking-api.aadiltai.com
+NEXT_PUBLIC_GOOGLE_CLIENT_ID=your-web-oauth-client-id.apps.googleusercontent.com
 ```
 
-After the actual Vercel domain exists, add its exact HTTPS origin to backend `CORS_ALLOWED_ORIGINS`.
+Both values are required before build. `NEXT_PUBLIC_GOOGLE_CLIENT_ID` must match backend `GOOGLE_OAUTH_CLIENT_ID`.
+
+After the actual Vercel domain exists, add its exact HTTPS origin to backend `CORS_ALLOWED_ORIGINS` and `CSRF_TRUSTED_ORIGINS`.
 
 ## Cautions
 

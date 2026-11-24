@@ -4,6 +4,7 @@ import {
   jsonBody,
   queryString,
   request,
+  requestBlob,
   type StoredSession,
 } from "@/lib/api/client";
 import type {
@@ -55,6 +56,41 @@ function del<T>(path: string, body?: unknown) {
   );
 }
 
+function hasContactUpload(input: ContactInput) {
+  return (
+    (typeof File !== "undefined" && input.photo instanceof File) ||
+    input.remove_photo === true
+  );
+}
+
+function contactFormBody(input: ContactInput) {
+  const body = new FormData();
+  Object.entries(input).forEach(([key, value]) => {
+    if (value === undefined) return;
+    if (value === null) {
+      body.append(key, "");
+      return;
+    }
+    if (key === "photo") {
+      if (typeof File !== "undefined" && value instanceof File) {
+        body.append("photo", value);
+      }
+      return;
+    }
+    if (key === "tags") {
+      const tags = value as string[];
+      if (tags.length) {
+        tags.forEach((tag) => body.append("tags", tag));
+      } else {
+        body.append("tags", "");
+      }
+      return;
+    }
+    body.append(key, String(value));
+  });
+  return body;
+}
+
 export const healthApi = {
   ready: () => get<{ status: string }>("/api/ready/", true),
 };
@@ -62,7 +98,12 @@ export const healthApi = {
 export const authApi = {
   google: (credential: string) =>
     post<AuthResult>("/api/auth/google/", { credential }, true),
-  logout: (refresh: string) => del<void>("/api/auth/logout/", { refresh }),
+  logout: (refresh: string) =>
+    request<void>("/api/auth/logout/", {
+      method: "POST",
+      body: jsonBody({ refresh }),
+      skipRefresh: true,
+    }),
   me: () => get<Account>("/api/auth/me/"),
   reactivate: (credential: string) =>
     post<AuthResult>(
@@ -143,6 +184,8 @@ export const eventsApi = {
       page_size?: number;
     } = {},
   ) => get<Paginated<Attendee>>(`/api/events/${eventId}/attendees/${queryString(filters)}`),
+  exportAttendees: (eventId: string) =>
+    requestBlob(`/api/events/${eventId}/attendees/export/`),
 };
 
 export const connectionsApi = {
@@ -203,9 +246,20 @@ export const contactsApi = {
       })}`,
     ),
   get: (contactId: string) => get<Contact>(`/api/contacts/${contactId}/`),
-  create: (input: ContactInput) => post<Contact>("/api/contacts/", input),
+  create: (input: ContactInput) =>
+    hasContactUpload(input)
+      ? request<Contact>("/api/contacts/", {
+          method: "POST",
+          body: contactFormBody(input),
+        })
+      : post<Contact>("/api/contacts/", input),
   update: (contactId: string, input: ContactInput) =>
-    patch<Contact>(`/api/contacts/${contactId}/`, input),
+    hasContactUpload(input)
+      ? request<Contact>(`/api/contacts/${contactId}/`, {
+          method: "PATCH",
+          body: contactFormBody(input),
+        })
+      : patch<Contact>(`/api/contacts/${contactId}/`, input),
   delete: (contactId: string) => del<void>(`/api/contacts/${contactId}/`),
 };
 

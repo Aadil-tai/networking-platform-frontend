@@ -2,13 +2,18 @@
 
 import type { Account, AuthTokens } from "@/types/api";
 
-export const API_BASE_URL = (
-  process.env.NEXT_PUBLIC_API_BASE_URL || "https://networking-api.aadiltai.com"
-).replace(/\/+$/, "");
+const configuredApiBaseUrl = process.env.NEXT_PUBLIC_API_BASE_URL;
+const configuredGoogleClientId = process.env.NEXT_PUBLIC_GOOGLE_CLIENT_ID;
 
-export const GOOGLE_CLIENT_ID =
-  process.env.NEXT_PUBLIC_GOOGLE_CLIENT_ID ||
-  "1016260077064-fp5k401o52nil0rk1ta6c26opv1r1n81.apps.googleusercontent.com";
+if (!configuredApiBaseUrl) {
+  throw new Error("NEXT_PUBLIC_API_BASE_URL is required.");
+}
+if (!configuredGoogleClientId) {
+  throw new Error("NEXT_PUBLIC_GOOGLE_CLIENT_ID is required.");
+}
+
+export const API_BASE_URL = configuredApiBaseUrl.replace(/\/+$/, "");
+export const GOOGLE_CLIENT_ID = configuredGoogleClientId;
 
 const SESSION_KEY = "networking-platform.session.v1";
 export const SESSION_CHANGE_EVENT = "networking-platform:session-change";
@@ -40,6 +45,9 @@ type RequestOptions = Omit<RequestInit, "headers"> & {
   anonymous?: boolean;
   skipRefresh?: boolean;
 };
+
+let refreshInFlight: Promise<StoredSession> | null = null;
+let refreshTokenInFlight: string | null = null;
 
 function canUseStorage() {
   return typeof window !== "undefined";
@@ -83,6 +91,11 @@ function dispatchSessionExpired() {
   window.dispatchEvent(new Event(SESSION_EXPIRED_EVENT));
 }
 
+function expireSession() {
+  clearSession();
+  dispatchSessionExpired();
+}
+
 function formatValue(value: unknown): string {
   if (typeof value === "string") return value;
   if (Array.isArray(value)) return value.map(formatValue).join(", ");
@@ -115,10 +128,7 @@ async function readError(response: Response) {
   return new ApiError(messageFromDetails(details), response.status, details);
 }
 
-async function refreshAccessToken() {
-  const session = readSession();
-  if (!session?.refresh) throw new SessionExpiredError();
-
+async function performRefresh(session: StoredSession) {
   const response = await fetch(`${API_BASE_URL}/api/auth/token/refresh/`, {
     method: "POST",
     headers: { "Content-Type": "application/json" },
@@ -126,24 +136,59 @@ async function refreshAccessToken() {
   });
 
   if (!response.ok) {
-    clearSession();
-    throw new SessionExpiredError();
+    throw new Error("Refresh request failed.");
   }
 
-  const payload = (await response.json()) as { access?: string };
-  if (typeof payload.access !== "string") {
-    clearSession();
-    throw new SessionExpiredError();
+  const payload = (await response.json()) as {
+    access?: unknown;
+    refresh?: unknown;
+  };
+  if (
+    typeof payload.access !== "string" ||
+    typeof payload.refresh !== "string"
+  ) {
+    throw new Error("Refresh response was invalid.");
   }
 
-  writeSession({ ...session, access: payload.access });
+  const next = {
+    ...session,
+    access: payload.access,
+    refresh: payload.refresh,
+  };
+  writeSession(next);
+  return next;
 }
 
-export async function request<T>(
+export async function refreshAccessToken(): Promise<StoredSession> {
+  const session = readSession();
+  if (!session?.refresh) throw new SessionExpiredError();
+
+  if (refreshInFlight && refreshTokenInFlight === session.refresh) {
+    return refreshInFlight;
+  }
+
+  const token = session.refresh;
+  const inFlight = performRefresh(session)
+    .catch(() => {
+      throw new SessionExpiredError();
+    })
+    .finally(() => {
+      if (refreshInFlight === inFlight) {
+        refreshInFlight = null;
+        refreshTokenInFlight = null;
+      }
+    });
+
+  refreshInFlight = inFlight;
+  refreshTokenInFlight = token;
+  return inFlight;
+}
+
+async function fetchWithAuth(
   path: string,
-  options: RequestOptions = {},
-  allowRefresh = true,
-): Promise<T> {
+  options: RequestOptions,
+  allowRefresh: boolean,
+) {
   const { anonymous = false, skipRefresh = false, headers: headerInit, ...rest } =
     options;
   const headers = new Headers(headerInit);
@@ -166,30 +211,35 @@ export async function request<T>(
     headers,
   });
 
-  if (
-    response.status === 401 &&
-    !anonymous &&
-    !skipRefresh &&
-    allowRefresh &&
-    session?.refresh
-  ) {
-    try {
-      await refreshAccessToken();
-      return await request<T>(path, options, false);
-    } catch (error) {
-      if (error instanceof SessionExpiredError) {
-        dispatchSessionExpired();
-        throw error;
-      }
-      throw error;
-    }
+  if (response.status !== 401 || anonymous || skipRefresh) {
+    return response;
   }
 
-  if (response.status === 401 && !anonymous && session?.refresh && !allowRefresh) {
-    clearSession();
-    dispatchSessionExpired();
-    throw new SessionExpiredError();
+  const current = readSession();
+  if (current?.access && current.access !== session?.access) {
+    return fetchWithAuth(path, options, false);
   }
+
+  if (allowRefresh) {
+    try {
+      await refreshAccessToken();
+    } catch (error) {
+      expireSession();
+      throw error;
+    }
+    return fetchWithAuth(path, options, false);
+  }
+
+  expireSession();
+  throw new SessionExpiredError();
+}
+
+export async function request<T>(
+  path: string,
+  options: RequestOptions = {},
+  allowRefresh = true,
+): Promise<T> {
+  const response = await fetchWithAuth(path, options, allowRefresh);
 
   if (!response.ok) {
     throw await readError(response);
@@ -197,6 +247,31 @@ export async function request<T>(
 
   if (response.status === 204) return undefined as T;
   return (await response.json()) as T;
+}
+
+export async function requestBlob(
+  path: string,
+  options: RequestOptions = {},
+  allowRefresh = true,
+): Promise<Blob> {
+  const response = await fetchWithAuth(path, options, allowRefresh);
+
+  if (!response.ok) {
+    throw await readError(response);
+  }
+
+  return response.blob();
+}
+
+export function downloadBlob(blob: Blob, filename: string) {
+  const url = URL.createObjectURL(blob);
+  const link = document.createElement("a");
+  link.href = url;
+  link.download = filename;
+  document.body.appendChild(link);
+  link.click();
+  link.remove();
+  window.setTimeout(() => URL.revokeObjectURL(url), 1000);
 }
 
 export function jsonBody(value: unknown): string {

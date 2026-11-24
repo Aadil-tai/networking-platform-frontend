@@ -3,7 +3,7 @@ import { formatDate, initials } from "@/lib/format";
 import type { Contact } from "@/types/api";
 
 function valueOrDash(value: string) {
-  return value.trim() ? value : "—";
+  return value.trim() ? value : "-";
 }
 
 export function ContactDetails({
@@ -44,8 +44,19 @@ export function ContactDetails({
         action={contact.is_favorite ? <Pill tone="primary">Favorite</Pill> : undefined}
       >
         <div className="mb-4 flex items-center gap-3 rounded-md bg-surface-muted p-3">
-          <span className="flex h-12 w-12 shrink-0 items-center justify-center rounded-pill bg-primary text-base font-semibold text-white">
-            {initials(contact.name)}
+          <span
+            className={`flex h-14 w-14 shrink-0 items-center justify-center rounded-pill text-base font-semibold ${
+              contact.photo_url
+                ? "border border-line bg-cover bg-center bg-surface-muted"
+                : "bg-primary text-white"
+            }`}
+            style={
+              contact.photo_url
+                ? { backgroundImage: `url("${contact.photo_url}")` }
+                : undefined
+            }
+          >
+            {contact.photo_url ? null : initials(contact.name)}
           </span>
           <div className="min-w-0">
             <p className="truncate text-sm font-semibold">{contact.name}</p>
@@ -65,7 +76,7 @@ export function ContactDetails({
                   {contact.email}
                 </a>
               ) : (
-                "—"
+                "-"
               )
             }
           />
@@ -83,7 +94,7 @@ export function ContactDetails({
                   Open profile
                 </a>
               ) : (
-                "—"
+                "-"
               )
             }
           />

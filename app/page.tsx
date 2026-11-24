@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
-import { SignInPanel } from "@/components/auth/google-sign-in";
+import { LandingPage } from "@/components/marketing/landing-page";
 import { Button, EmptyState, ErrorState, LoadingState, PageHeading, Panel, Pill } from "@/components/ui/ui";
 import { contactsApi, eventsApi, profileApi } from "@/lib/api/endpoints";
 import { errorMessage, formatDateTime, humanize } from "@/lib/format";
@@ -58,28 +58,7 @@ export default function HomePage() {
   if (!ready) return <LoadingState label="Preparing your space" />;
 
   if (!session) {
-    return (
-      <div>
-        <div className="mb-6 rounded-2xl bg-primary p-5 text-white">
-          <Pill tone="primary">Professional networking, made human</Pill>
-          <h1 className="mt-3 text-2xl font-semibold leading-tight">
-            Meet the right people at the right events.
-          </h1>
-          <p className="mt-2 text-sm leading-6 text-white/80">
-            Explore events, save the people you meet, and remember every conversation in one
-            private mobile-first space.
-          </p>
-        </div>
-        <SignInPanel />
-        <Panel title="What you can do">
-          <ul className="space-y-3 text-sm leading-5 text-muted">
-            <li>Browse events and pick the ones worth attending.</li>
-            <li>Add people you meet without needing their account.</li>
-            <li>Keep conversation and follow-up notes private to you.</li>
-          </ul>
-        </Panel>
-      </div>
-    );
+    return <LandingPage />;
   }
 
   return (

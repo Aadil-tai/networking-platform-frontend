@@ -22,7 +22,10 @@ Create `.env.local` in the frontend project root:
 
 ```env
 NEXT_PUBLIC_API_BASE_URL=https://networking-api.aadiltai.com
+NEXT_PUBLIC_GOOGLE_CLIENT_ID=your-web-oauth-client-id.apps.googleusercontent.com
 ```
+
+Both values are required before build. `NEXT_PUBLIC_GOOGLE_CLIENT_ID` must match the backend `GOOGLE_OAUTH_CLIENT_ID`.
 
 Only expose values through `NEXT_PUBLIC_*` if they are safe for every browser user to see.
 

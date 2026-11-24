@@ -1,12 +1,15 @@
 "use client";
 
 import { useState, type FormEvent } from "react";
+import { SelfieCapture } from "@/components/contacts/selfie-capture";
 import { Button, ErrorState, FormField, Panel, inputClass } from "@/components/ui/ui";
 import { formatDate } from "@/lib/format";
 import type { Contact, ContactInput, Event as EventRecord } from "@/types/api";
 
 type FormValues = {
   name: string;
+  photo: File | null;
+  remove_photo: boolean;
   headline: string;
   organization: string;
   location: string;
@@ -24,6 +27,8 @@ type FormValues = {
 function valuesFromContact(contact: Contact | null): FormValues {
   return {
     name: contact?.name ?? "",
+    photo: null,
+    remove_photo: false,
     headline: contact?.headline ?? "",
     organization: contact?.organization ?? "",
     location: contact?.location ?? "",
@@ -73,6 +78,8 @@ export function ContactForm({
     if (!name) return;
     onSubmit({
       name,
+      photo: values.photo,
+      remove_photo: values.remove_photo,
       headline: values.headline.trim(),
       organization: values.organization.trim(),
       location: values.location.trim(),
@@ -110,6 +117,68 @@ export function ContactForm({
             onChange={(event) => set("name", event.target.value)}
           />
         </FormField>
+
+        <div>
+          <span className="mb-1 block text-xs font-semibold text-muted">Photo</span>
+          {initial?.photo_url && !values.remove_photo ? (
+            <div className="mb-2 flex items-center gap-3">
+              <span
+                className="h-12 w-12 shrink-0 rounded-pill border border-line bg-cover bg-center bg-surface-muted"
+                style={{ backgroundImage: `url("${initial.photo_url}")` }}
+              />
+              <span className="text-xs text-muted">Current photo</span>
+            </div>
+          ) : null}
+          <input
+            className={`${inputClass} min-h-11`}
+            type="file"
+            accept="image/jpeg,image/png,image/webp"
+            disabled={busy || values.remove_photo}
+            onChange={(event) => {
+              const photo = event.target.files?.[0] ?? null;
+              setValues((current) => ({
+                ...current,
+                photo,
+                remove_photo: photo ? false : current.remove_photo,
+              }));
+            }}
+          />
+          <div className="mt-2 flex flex-wrap items-center gap-2">
+            <SelfieCapture
+              disabled={busy || values.remove_photo}
+              onCapture={(photo) =>
+                setValues((current) => ({ ...current, photo, remove_photo: false }))
+              }
+            />
+            {values.photo ? (
+              <span className="min-w-0 truncate text-xs text-muted">
+                Selected: {values.photo.name}
+              </span>
+            ) : null}
+          </div>
+          {initial?.photo_url ? (
+            <label className="mt-2 flex min-h-10 items-center gap-2 text-sm">
+              <input
+                type="checkbox"
+                className="h-4 w-4 accent-primary"
+                disabled={busy}
+                checked={values.remove_photo}
+                onChange={(event) => {
+                  const remove_photo = event.target.checked;
+                  setValues((current) => ({
+                    ...current,
+                    photo: remove_photo ? null : current.photo,
+                    remove_photo,
+                  }));
+                }}
+              />
+              Remove current photo
+            </label>
+          ) : null}
+          <span className="mt-1 block text-xs text-subtle">
+            Optional. Upload a JPEG, PNG, or WebP up to 5 MB, or take a selfie.
+          </span>
+        </div>
 
         <div className="grid gap-3 sm:grid-cols-2">
           <FormField label="Company">

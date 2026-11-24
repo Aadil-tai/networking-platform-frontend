@@ -51,8 +51,8 @@ const initialFilters: FilterDraft = {
 const orderingOptions: { value: ContactOrdering; label: string }[] = [
   { value: "-updated_at", label: "Recently updated" },
   { value: "-created_at", label: "Recently added" },
-  { value: "name", label: "Name A–Z" },
-  { value: "-name", label: "Name Z–A" },
+  { value: "name", label: "Name A to Z" },
+  { value: "-name", label: "Name Z to A" },
   { value: "-event_start_at", label: "Event date" },
 ];
 

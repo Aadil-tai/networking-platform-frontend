@@ -6,7 +6,7 @@ import { useSession } from "@/lib/auth/session";
 import { SignInPanel } from "@/components/auth/google-sign-in";
 import { Button, EmptyState, ErrorState, FormField, LoadingState, PageHeading, Panel, Pill, inputClass } from "@/components/ui/ui";
 import { eventsApi, type EventFilters } from "@/lib/api/endpoints";
-import { ApiError } from "@/lib/api/client";
+import { ApiError, downloadBlob } from "@/lib/api/client";
 import { errorMessage, formatDateTime, humanize } from "@/lib/format";
 import type { Attendance, AttendanceStatus, Event } from "@/types/api";
 
@@ -29,6 +29,14 @@ function toIso(value: string) {
   return Number.isNaN(date.getTime()) ? value : date.toISOString();
 }
 
+function exportFileName(name: string) {
+  const slug = name
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, "-")
+    .replace(/^-+|-+$/g, "");
+  return `${slug || "event"}-attendees.xlsx`;
+}
+
 export default function EventsPage() {
   const { session, ready } = useSession();
   const [q, setQ] = useState("");
@@ -42,6 +50,7 @@ export default function EventsPage() {
   const [form, setForm] = useState(emptyEvent);
   const [saving, setSaving] = useState(false);
   const [formError, setFormError] = useState<string | null>(null);
+  const [exportingId, setExportingId] = useState<string | null>(null);
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -121,6 +130,19 @@ export default function EventsPage() {
       }
     } catch (cause) {
       setError(errorMessage(cause));
+    }
+  }
+
+  async function exportAttendees(event: Event) {
+    setError(null);
+    setExportingId(event.id);
+    try {
+      const workbook = await eventsApi.exportAttendees(event.id);
+      downloadBlob(workbook, exportFileName(event.name));
+    } catch (cause) {
+      setError(errorMessage(cause));
+    } finally {
+      setExportingId(null);
     }
   }
 
@@ -234,6 +256,16 @@ export default function EventsPage() {
                   <Link href="/discover" className="min-h-9 px-2 text-xs font-semibold text-primary underline">
                     Find people
                   </Link>
+                  {event.created_by === session.user.id ? (
+                    <Button
+                      size="sm"
+                      variant="secondary"
+                      disabled={exportingId === event.id}
+                      onClick={() => void exportAttendees(event)}
+                    >
+                      {exportingId === event.id ? "Exporting..." : "Export attendees"}
+                    </Button>
+                  ) : null}
                 </div>
               </Panel>
             );

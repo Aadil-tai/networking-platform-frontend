@@ -371,6 +371,12 @@ export default function ProfilePage() {
         </Panel>
       ) : null}
 
+      <Panel title="Session">
+        <Button variant="secondary" className="w-full" onClick={() => void signOut()}>
+          Sign out
+        </Button>
+      </Panel>
+
       <Panel title="Account access" description="These actions require a fresh Google confirmation.">
         {invalidation ? (
           <div className="space-y-3">

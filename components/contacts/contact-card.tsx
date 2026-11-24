@@ -18,8 +18,19 @@ export function ContactCard({
       className="mb-3 block w-full rounded-lg border border-line bg-surface p-4 text-left shadow-sm transition-colors hover:border-primary/40 focus:outline-none focus:ring-2 focus:ring-primary/20"
     >
       <div className="flex items-start gap-3">
-        <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-pill bg-primary/10 text-sm font-semibold text-primary">
-          {initials(contact.name)}
+        <span
+          className={`flex h-11 w-11 shrink-0 items-center justify-center rounded-pill text-sm font-semibold ${
+            contact.photo_url
+              ? "border border-line bg-cover bg-center bg-surface-muted"
+              : "bg-primary/10 text-primary"
+          }`}
+          style={
+            contact.photo_url
+              ? { backgroundImage: `url("${contact.photo_url}")` }
+              : undefined
+          }
+        >
+          {contact.photo_url ? null : initials(contact.name)}
         </span>
         <div className="min-w-0 flex-1">
           <div className="flex items-start justify-between gap-2">
