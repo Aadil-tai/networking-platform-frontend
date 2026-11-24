@@ -1,6 +1,7 @@
 "use client";
 
 import { useState, type FormEvent } from "react";
+import { LinkedInQrScanner } from "@/components/contacts/linkedin-qr-scanner";
 import { SelfieCapture } from "@/components/contacts/selfie-capture";
 import { Button, ErrorState, FormField, Panel, inputClass } from "@/components/ui/ui";
 import { formatDate } from "@/lib/format";
@@ -255,15 +256,21 @@ export function ContactForm({
             />
           </FormField>
           <FormField label="LinkedIn" hint="Optional public profile link">
-            <input
-              className={inputClass}
-              type="url"
-              maxLength={500}
-              autoComplete="off"
-              placeholder="https://linkedin.com/in/..."
-              value={values.linkedin_url}
-              onChange={(event) => set("linkedin_url", event.target.value)}
-            />
+            <div className="space-y-2">
+              <input
+                className={inputClass}
+                type="url"
+                maxLength={500}
+                autoComplete="off"
+                placeholder="https://linkedin.com/in/..."
+                value={values.linkedin_url}
+                onChange={(event) => set("linkedin_url", event.target.value)}
+              />
+              <LinkedInQrScanner
+                disabled={busy}
+                onScan={(url) => set("linkedin_url", url)}
+              />
+            </div>
           </FormField>
         </div>
 

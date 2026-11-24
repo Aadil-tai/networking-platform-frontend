@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useState, type FormEvent } from "react";
 import { useSession } from "@/lib/auth/session";
 import { GoogleSignInButton, SignInPanel } from "@/components/auth/google-sign-in";
+import { LinkedInQrScanner } from "@/components/contacts/linkedin-qr-scanner";
 import { Button, ErrorState, FormField, LoadingState, PageHeading, Panel, Pill, inputClass } from "@/components/ui/ui";
 import { authApi, profileApi, voiceApi } from "@/lib/api/endpoints";
 import { ApiError } from "@/lib/api/client";
@@ -342,7 +343,12 @@ export default function ProfilePage() {
 
         <Panel title="Links and contact">
           <div className="space-y-3">
-            <FormField label="LinkedIn"><input className={inputClass} type="url" value={form.linkedin_url} onChange={(event) => update("linkedin_url", event.target.value)} /></FormField>
+            <FormField label="LinkedIn">
+              <div className="space-y-2">
+                <input className={inputClass} type="url" value={form.linkedin_url} onChange={(event) => update("linkedin_url", event.target.value)} />
+                <LinkedInQrScanner disabled={saving} onScan={(url) => update("linkedin_url", url)} />
+              </div>
+            </FormField>
             <FormField label="GitHub"><input className={inputClass} type="url" value={form.github_url} onChange={(event) => update("github_url", event.target.value)} /></FormField>
             <FormField label="Website"><input className={inputClass} type="url" value={form.website_url} onChange={(event) => update("website_url", event.target.value)} /></FormField>
             <FormField label="Contact email"><input className={inputClass} type="email" value={form.contact_email} onChange={(event) => update("contact_email", event.target.value)} /></FormField>
